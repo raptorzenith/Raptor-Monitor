@@ -2,10 +2,9 @@ import http from 'node:http'
 import net from 'node:net'
 import fs from 'node:fs'
 import {randomUUID} from 'node:crypto'
-import {fileURLToPath} from 'node:url'
-process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+import {config as db,root,manifest,webhook} from './runtime.mjs'
 const port=Number(process.env.PORT||8787), host='127.0.0.1:'+port
-const db=fs.existsSync('data.json')?JSON.parse(fs.readFileSync('data.json')):{targets:[],events:[],hook:''}
+if(!Number.isInteger(port)||port<1||port>65535)throw Error("PORT invalide")
 const {record,forget,metrics}=await import('./metrics.mjs')
 db.targets.forEach(record)
 const clients=new Set(), active=new Set()
@@ -111,7 +110,8 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Frame-Options','DENY')
  if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')return res.writeHead(403).end()
- if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync('index.html'))
+ if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync(root+'index.html'))
+ if(req.method==='GET'&&req.url==='/version')return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({id:manifest.id,version:manifest.version}))
  if(req.method==='GET'&&req.url==='/live'){
   res.writeHead(200,{'Content-Type':'text/event-stream'})
   clients.add(res)
@@ -132,7 +132,7 @@ const server=http.createServer(async(req,res)=>{
    db.targets.push(t);check(t)
   }else if(p.action==='remove'){if(db.targets.some(t=>t.id===p.id))forget(p.id);db.targets=db.targets.filter(t=>t.id!==p.id)}
   else if(p.action==='hook'){
-   if(p.hook&&!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(p.hook))throw Error('Webhook Discord invalide')
+   if(typeof p.hook!=='string'||(p.hook&&!webhook.test(p.hook)))throw Error('Webhook Discord invalide')
    db.hook=p.hook;db.error=''
   }else if(p.action==='refresh')db.targets.forEach(check)
   else throw Error('Action inconnue')
@@ -142,6 +142,18 @@ const server=http.createServer(async(req,res)=>{
 server.listen(port,'127.0.0.1',()=>{
  console.log('http://'+host)
  db.targets.forEach(check)
- setInterval(()=>db.targets.forEach(check),15000)
+ const timer=setInterval(()=>db.targets.forEach(check),15000)
+ let stopping=false
+ async function stop(){
+  if(stopping)return
+  stopping=true
+  clearInterval(timer)
+  server.close()
+  for(const client of clients)client.end()
+  while(active.size)await new Promise(resolve=>setTimeout(resolve,50))
+  await queue
+ }
+ process.on('SIGINT',stop)
+ process.on('SIGTERM',stop)
 })
 

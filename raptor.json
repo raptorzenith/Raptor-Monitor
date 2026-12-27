@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "1.0",
+  "id": "raptor-monitor",
+  "name": "Raptor Monitor",
+  "version": "1.0.0",
+  "author": "RaptorZenith",
+  "publisher": "RAPTOR",
+  "type": "service",
+  "category": "network",
+  "status": "stable",
+  "channel": "stable",
+  "description": {
+    "fr": "Service local de surveillance HTTP et TCP avec tableau de bord, simulations et alertes Discord.",
+    "en": "Local HTTP and TCP monitoring service with a dashboard, outage simulations and Discord alerts."
+  },
+  "repository": "raptorzenith/Raptor-Monitor",
+  "website": "https://www.raptordev.eu",
+  "license": "LicenseRef-Proprietary",
+  "platforms": [
+    "windows-x64"
+  ],
+  "languages": [
+    "fr"
+  ],
+  "assets": {
+    "icon": "assets/raptor/icon.png",
+    "banner": "assets/raptor/banner.png",
+    "cover": "assets/raptor/cover.png",
+    "screenshots": []
+  },
+  "distribution": {
+    "provider": "github-releases",
+    "releaseTag": "v1.0.0",
+    "packages": [
+      {
+        "platform": "windows-x64",
+        "format": "zip",
+        "filename": "RaptorMonitor-Service-x64-v1.0.0.zip",
+        "entrypoint": "server.mjs"
+      }
+    ]
+  },
+  "capabilities": {
+    "portable": false,
+    "installable": false,
+    "launchable": false,
+    "updatable": false,
+    "uninstallable": false,
+    "repairable": false,
+    "requiresAdmin": false,
+    "offline": false
+  },
+  "dependencies": [
+    {
+      "name": "node",
+      "version": ">=22.13.0",
+      "modules": [
+        "node:sqlite"
+      ]
+    }
+  ],
+  "service": {
+    "command": "node",
+    "args": [
+      "server.mjs"
+    ],
+    "dashboard": "http://127.0.0.1:8787/"
+  },
+  "links": {
+    "documentation": "docs/RAPTOR_HUB.md",
+    "issues": "https://github.com/raptorzenith/Raptor-Monitor/issues",
+    "changelog": "CHANGELOG.md"
+  },
+  "sourceEntry": "server.mjs"
+}

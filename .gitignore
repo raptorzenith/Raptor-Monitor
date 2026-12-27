@@ -3,3 +3,14 @@ data.tmp
 *.log
 metrics.sqlite*
 .env*
+dist/
+*.sqlite*
+*.db
+data.json*
+*.bak
+*.pem
+*.key
+backups/
+logs/
+config/
+data/

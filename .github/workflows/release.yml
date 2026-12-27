@@ -1,0 +1,46 @@
+name: Raptor Monitor
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: node test.mjs
+      - run: node test-simulation.mjs
+      - run: node release.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: service
+          path: dist/
+          if-no-files-found: error
+  release:
+    if: github.ref_type == 'tag' && github.event_name == 'push'
+    needs: verify
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: service
+          path: dist
+      - name: Publish verified service
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $m = Get-Content dist/raptor.json -Raw | ConvertFrom-Json
+          $files = (Get-ChildItem dist -File).FullName
+          $flags = if ($m.channel -eq 'stable') { '--latest' } else { '--prerelease' }
+          gh release create $env:GITHUB_REF_NAME @files --repo $env:GITHUB_REPOSITORY --verify-tag --title "Raptor Monitor $env:GITHUB_REF_NAME" --notes-file dist/CHANGELOG.md $flags

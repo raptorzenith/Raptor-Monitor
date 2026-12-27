@@ -8,6 +8,8 @@ import {once} from 'node:events'
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'raptor-'))
 fs.copyFileSync('server.mjs',path.join(dir,'server.mjs'))
 fs.copyFileSync('metrics.mjs',path.join(dir,'metrics.mjs'))
+for(const f of ['runtime.mjs','index.html','raptor.json','Demarrer.cmd'])fs.copyFileSync(f,path.join(dir,f))
+process.env.RAPTOR_MONITOR_HOME=path.join(dir,'profile')
 process.env.PORT='18787'
 const base='http://127.0.0.1:18787'
 let status=503
