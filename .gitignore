@@ -1,0 +1,5 @@
+data.json
+data.tmp
+*.log
+metrics.sqlite*
+.env*

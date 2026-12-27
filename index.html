@@ -1,0 +1,360 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raptor Monitor</title>
+<style>
+*{box-sizing:border-box}body{background:#0b1017;color:#eff4fa;margin:auto;width:min(1100px,92%);font:15px system-ui}header,section,article,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{padding:24px 0;border-bottom:1px solid #29313e;margin-bottom:48px}strong{letter-spacing:2px}svg,.up{color:#52e6bb}.down{color:#ff8293}.push{margin-left:auto}h1{font-size:clamp(28px,5vw,40px);margin:0;letter-spacing:-1px}h2{font-size:18px;margin:32px 0 16px}small,p,time,label{color:#a1afc2}button,input,select{background:#202b39;border:1px solid #334052;color:inherit;font:inherit;border-radius:8px;padding:10px 15px}button{cursor:pointer}button:hover{border-color:#52e6bb}.primary{background:#52e6bb;color:#072d24;font-weight:650}section{margin:28px 0}section div,article,aside,dialog{background:#121b26;border:1px solid #263345;border-radius:14px;padding:22px}section div{flex:1;min-width:100px}b{display:block;font-size:32px;margin-top:8px}article{margin-bottom:10px}article div{flex:1;min-width:145px;overflow-wrap:anywhere}small{display:block;margin-top:6px}aside{padding:32px;text-align:center}i{height:27px;flex:1;background:#2c3949;border-radius:2px}i.up{background:#52e6bb}i.down{background:#ff8293}.bars{display:flex;gap:2px}dialog{color:inherit;width:min(460px,94%)}dialog::backdrop{background:#03060acd}input,select{width:100%;margin:7px 0 18px}form h2{margin-top:0}footer{margin:35px 0;color:#9badbe}time{margin-right:16px}
+
+.metrics{flex:1 0 100%;min-width:0;border-top:1px solid #293747;padding-top:18px}
+.metrics .periods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;min-width:0}
+.periods button{text-align:left;padding:12px;background:#0e151e;min-width:0}
+.periods button[aria-pressed=true]{border-color:#52e6bb;background:#102b2b}
+.periods b{font-size:clamp(16px,3vw,24px)}
+.metrics canvas{display:block;width:100%;height:180px;touch-action:pan-y}
+.metrics p{margin:12px 0 0;font-size:13px}
+@media(max-width:600px){article{padding:12px}.periods button{padding:7px;font-size:12px}.periods small{font-size:11px}}
+
+[hidden]{display:none!important}
+#lab{border:1px solid #d5a350;background:#231e18;padding:18px;border-radius:14px;margin-top:20px}
+#lab input,#lab select{margin:0;width:auto;max-width:100%}
+#lab input{width:118px}
+#lab p{margin:12px 0 0;color:#ffda99}
+#mode[aria-pressed=true]{color:#ffda99;border-color:#d5a350}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start}
+.embed{background:#24262b;color:#dbdee1;border-radius:6px;border-left:5px solid #ef4444;padding:18px;line-height:1.45}
+.embed.recovered{border-color:#22c55e}
+.embed h3{margin:0;color:white;font-size:17px}
+.embed dt{font-weight:650;color:white;margin-top:12px;font-size:14px}
+.embed dd{margin:3px 0 0}
+.embed time{background:#393c43;border-radius:4px;padding:1px 4px;color:inherit;margin:0}
+
+.metrics{position:relative}
+.outageTip{position:absolute;pointer-events:none;z-index:2;white-space:pre-line;background:#271821;color:#fff0f2;border:1px solid #fb7185;border-radius:8px;box-shadow:0 6px 20px #0006;padding:10px 12px;font-size:13px;line-height:1.55;max-width:90%}
+
+#rows fieldset{margin:0 0 16px;border:0;border-bottom:1px solid #665037;padding:0 0 14px;min-width:0}
+#rows legend{color:#ffda99;font-weight:600;margin-bottom:10px}
+#rows label{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#rows input{width:93px}
+#rows select,#rows input,#rows button{padding:8px}
+</style>
+<header><svg width="35" height="35" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3"><path d="M1 19h8l6-14 7 26 5-12h8"/></svg><strong>RAPTOR MONITOR</strong><span class="push" id="live">Connexion…</span><button id="mode" aria-pressed="false">Simulation</button><button id="discord">Discord</button></header>
+<div class="line"><h1>Vue d’ensemble</h1><button class="push" id="refresh">↻ Vérifier</button><button class="primary" id="add">+ Ajouter une cible</button></div>
+<form id="lab" hidden>
+
+<div id="rows"></div>
+<div class="line"><button type="button" id="more">+ Ajouter une panne</button>
+<button type="button" id="example">Exemple · 3 pannes</button>
+<button class="primary">Simuler</button></div>
+<p>Durées de 1 min à 30 jours. Les pannes qui se chevauchent sont regroupées. Seules les 30 dernières journées sont affichées. Aucun envoi Discord.</p>
+<p id="result" aria-live="polite"></p></form>
+<p id="error" class="down"></p>
+<section><div>Suivies<b id="total">—</b></div><div>En ligne<b class="up" id="online">—</b></div><div>En panne<b class="down" id="offline">—</b></div></section>
+<h2>Sites et serveurs</h2><main></main>
+<div id="preview" hidden>
+<h2>Aperçu des alertes Discord</h2>
+<p>Simulation locale · Aucun message envoyé · Heures locales</p>
+<div id="cards"></div>
+<p id="pending">Pour voir le rétablissement, indique une fin de panne dans le passé puis clique sur « Simuler ».</p>
+</div>
+<h2>Journal des incidents</h2><div id="events"></div>
+<footer>Contrôle toutes les 15 s · Disponibilité = contrôles réussis / contrôles effectués · Périodes sans mesure exclues · Heure locale</footer>
+<dialog id="target"><form><h2>Ajouter une cible</h2><label>Nom<input required name="name" maxlength="80" placeholder="Site principal"></label><label>Type<select name="type"><option value="http">Site HTTP / HTTPS</option><option value="tcp">Serveur TCP</option></select></label><label>Adresse<input required name="address" placeholder="https://exemple.fr ou serveur.fr:443"></label><button class="primary">Surveiller</button> <button type="button">Annuler</button></form></dialog>
+<dialog id="settings"><form><h2>Alertes Discord</h2><p>Une alerte par panne et par rétablissement. Le webhook est conservé en clair dans data.json. Laissez vide pour désactiver les alertes.</p><label>Nouveau webhook<input type="password" autocomplete="off" name="hook" placeholder="https://discord.com/api/webhooks/…"></label><button class="primary">Enregistrer</button> <button type="button">Annuler</button></form></dialog>
+<script>
+const $=s=>document.querySelector(s)
+async function post(action,data={}){
+ if(simulating)return
+ try{
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
+ if(!r.ok)throw Error(await r.text()||'Accès refusé')
+ return true
+ }catch(e){alert(e.message);return false}
+}
+for(const [button,id,action] of [['#add','#target','add'],['#discord','#settings','hook']]){
+ const dialog=$(id),form=dialog.querySelector('form')
+ $(button).onclick=()=>dialog.showModal()
+ form.querySelector('[type=button]').onclick=()=>dialog.close()
+ form.onsubmit=async e=>{
+ e.preventDefault()
+ if(await post(action,Object.fromEntries(new FormData(form))))dialog.close()
+ }
+ dialog.onclose=()=>form.reset()
+}
+$('#refresh').onclick=()=>post('refresh')
+function append(parent,tag,text='',cls=''){
+ const el=document.createElement(tag);el.className=cls;el.textContent=text;parent.append(el);return el
+}
+
+const selected=new Map()
+const observer=new ResizeObserver(entries=>entries.forEach(e=>e.target.draw?.()))
+const stamp=time=>new Date(time).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+function elapsed(ms){
+ const s=Math.floor(ms/1000)
+ return [[Math.floor(s/86400),'j'],[Math.floor(s/3600)%24,'h'],[Math.floor(s/60)%60,'min'],[s%60,'s']]
+  .filter(([n])=>n).map(pair=>pair.join(' ')).join(' ')||'moins de 1 s'
+}
+function dashboard(row,t){
+ const box=append(row,'div','','metrics')
+ const tabs=append(box,'div','','periods')
+ const caption=append(box,'p')
+ const canvas=append(box,'canvas')
+ const note=append(box,'p')
+ const tip=append(box,'div','','outageTip');tip.hidden=true
+ const buttons=t.stats.map((m,i)=>{
+  const button=append(tabs,'button',['24 h','7 jours','30 jours'][i])
+  const pct=m.good/m.total*100
+  append(button,'b',!m.total?'—':!t.demo&&pct>99.99&&pct<100?'< 100 %':pct.toLocaleString('fr-FR',{maximumFractionDigits:t.demo?4:2})+' %')
+  append(button,'small',m.total.toLocaleString('fr-FR')+' contrôles')
+  if(t.demo)append(button,'small',m.total===m.good?'Aucune panne':elapsed((m.total-m.good)*15000)+' hors ligne')
+  button.onclick=()=>show(i)
+  return button
+ })
+ function show(i){
+  selected.set(t.id,i)
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)))
+  const m=t.stats[i]
+  canvas.hidden=!m.total
+  caption.textContent=m.total?'Latence moyenne des succès · '+(m.mean===null?'—':m.mean+' ms')+'   /   '+(m.total-m.good)+' échec(s)':'En attente de mesures'
+  canvas.setAttribute('aria-label',caption.textContent)
+  const summary=m.total?'Première mesure de la période le '+stamp(m.start)+' · '+(m.now-m.start<m.days*86400000-30000?'Historique partiel · ':'')+'Survole ou touche les zones rouges pour voir la durée des pannes':''
+  note.textContent=summary
+  let hover=null
+  canvas.draw=()=>{
+   const w=canvas.clientWidth,h=180,d=devicePixelRatio
+   if(!w||!m.total)return
+   canvas.width=w*d;canvas.height=h*d
+   const c=canvas.getContext('2d');c.scale(d,d)
+   const max=Math.max(10,...m.points.map(p=>Math.ceil(p.latency*1.15/10)*10))
+   const last=Math.max(1,Math.floor((m.now-m.start)/m.width))
+   const x=p=>50+p.slot*(w-62)/last,y=p=>140-122*p.latency/max
+   c.font='11px system-ui';c.fillStyle='#a1afc2'
+   for(let j=0;j<=2;j++){
+    const v=140-61*j
+    c.fillText(max*j/2+' ms',0,v+4);c.fillRect(48,v,w-58,0.3)
+   }
+   c.fillText(stamp(m.start),4,172);c.textAlign='right';c.fillText(stamp(m.now),w-4,172)
+   const pos=time=>50+(Math.max(m.start,time)-m.start)*(w-62)/Math.max(1,m.now-m.start)
+   let hit=null,distance=Infinity
+   for(const o of m.outages||[]){
+    const a=pos(o.begin),b=pos(o.end??m.now)
+    const span=Math.min(w-62,Math.max(12,b-a))
+    const left=Math.max(50,Math.min(w-12-span,(a+b-span)/2))
+    const delta=Math.abs(hover-(a+b)/2)
+    const over=hover!==null&&hover>=left-3&&hover<=left+span+3
+    if(over&&delta<distance){hit=o;distance=delta}
+    c.fillStyle=over?'#fb405777':'#fb405740'
+    c.fillRect(left,8,span,140)
+    c.fillStyle='#ff637a'
+    c.fillRect(left,8,span,3)
+    c.fillRect(left,145,span,3)
+   }
+   let prev
+   for(const p of m.points){
+
+    if(p.good){
+     c.strokeStyle=c.fillStyle='#52e6bb';c.lineWidth=2
+     if(prev?.good&&p.slot===prev.slot+1){c.beginPath();c.moveTo(x(prev),y(prev));c.lineTo(x(p),y(p));c.stroke()}
+     c.beginPath();c.arc(x(p),y(p),last<35?3:1.6,0,Math.PI*2);c.fill()
+    }
+    prev=p
+   }
+   tip.hidden=!hit
+   if(hit){
+    const duration=elapsed((hit.end??m.now)-hit.begin)
+    tip.textContent=(hit.end?'Panne':'Panne en cours')+' · '+duration+'\nDébut · '+stamp(hit.begin)+(hit.end?'\nFin · '+stamp(hit.end):'')
+    tip.style.top=(canvas.offsetTop+17)+'px'
+    tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,hover+tip.offsetWidth+20>w?hover-tip.offsetWidth-12:hover+12))+'px'
+    note.textContent=summary
+   }else if(hover!==null){
+    const p=m.points.reduce((a,b)=>Math.abs(x(a)-hover)<Math.abs(x(b)-hover)?a:b)
+    c.fillStyle='#a1afc2';c.fillRect(x(p),8,1,142)
+    note.textContent='Intervalle du '+stamp(m.start+p.slot*m.width)+' · '+(p.good?Math.round(p.latency)+' ms':'Aucun succès')+' · '+p.good+'/'+p.n+' réussis'
+   }else note.textContent=summary
+  }
+  canvas.onpointerdown=canvas.onpointermove=e=>{hover=e.offsetX;canvas.draw()}
+  canvas.onpointerleave=()=>{hover=null;canvas.draw()}
+  canvas.draw()
+ }
+ show(selected.get(t.id)??0)
+ observer.observe(canvas)
+}
+
+function scenario(entries,now){
+ // Intervalles en minutes avant maintenant, du plus récent au plus ancien.
+ const ranges=[]
+ for(const {ago,minutes} of [...entries].sort((a,b)=>a.ago-b.ago)){
+  const prev=ranges.at(-1)
+  if(prev&&ago<=prev.to)prev.to=Math.max(prev.to,ago+minutes)
+  else ranges.push({from:ago,to:ago+minutes})
+ }
+ const down=ranges[0].from===0
+ const outages=ranges.map(r=>({begin:now-r.to*60000,end:r.from?now-r.from*60000:null}))
+ const unsuccessful=i=>ranges.some(r=>i>=r.from*4&&i<r.to*4)
+ const stats=[1,7,30].map(days=>{
+  const total=days*5760,size=total/96,width=size*15000
+  const start=now-(total-1)*15000
+  let good=0,sum=0
+  const points=Array.from({length:96},(_,slot)=>{
+   const right=total-slot*size,left=right-size
+   const missed=ranges.reduce((n,r)=>n+Math.max(0,Math.min(right,r.to*4)-Math.max(left,r.from*4)),0)
+   const count=size-missed
+   const latency=count?Math.round(52+12*Math.sin(slot*1.6)+7*Math.cos(slot*4.2)):null
+   good+=count;sum+=latency*count
+   return {slot,n:size,good:count,latency}
+  })
+  return {days,start,now,total,width,points,outages:outages.filter(o=>!o.end||o.end>now-days*86400000),good,mean:good?Math.round(sum/good):null}
+ })
+ const history=Array.from({length:60},(_,i)=>!unsuccessful(59-i))
+ const events=[]
+ for(const {begin,end} of outages){
+  if(end)events.push({time:end,begin,ok:true,message:'🟢 [TEST] Rétabli · HTTP 200 · '+elapsed(end-begin)})
+  events.push({time:begin,begin,ok:false,message:'🔴 [TEST] Panne · HTTP 503'})
+ }
+ return {events,targets:[{id:'demo',demo:true,name:'[TEST] Site fictif',address:'Profil simulé sur 30 jours',ok:!down,
+  time:now,ms:down?120:stats[0].points[95].latency,detail:down?'HTTP 503':'HTTP 200',history,stats}]}
+}
+let simulating=false,latest=null,connected=false
+const stream=new EventSource('/live')
+function liveView(){
+ $('#live').textContent=connected?'● En direct':'Hors connexion · données figées'
+ $('#live').className=connected?'push up':'push down'
+ if(latest){
+  $('#discord').textContent=latest.discord?'Discord · configuré':'Configurer Discord'
+  $('#error').textContent=latest.error||''
+  render(latest)
+ }else{
+  observer.disconnect()
+  for(const id of ['main','#events','#total','#online','#offline'])$(id).replaceChildren()
+ }
+}
+stream.onerror=()=>{connected=false;if(!simulating)liveView()}
+stream.onmessage=e=>{
+ latest=JSON.parse(e.data);connected=true
+ if(!simulating)liveView()
+}
+function previewAlerts(data){
+ const cards=$('#cards'),events=data.events
+ cards.replaceChildren()
+ $('#pending').hidden=data.targets[0].ok
+
+ const date=ms=>new Date(ms).toLocaleDateString('fr-FR',{dateStyle:'long'})+' ('+new Date(ms).toLocaleTimeString('fr-FR')+')'
+ for(const event of [...events].reverse()){
+  const {ok,begin:start}=event
+  const card=append(cards,'div','','embed'+(ok?' recovered':''))
+  append(card,'h3',ok?'🟢 Service rétabli':'🔴 Panne détectée')
+  const list=append(card,'dl')
+  function field(name,value,isDate=false){
+   append(list,'dt',name)
+   const dd=append(list,'dd')
+   if(isDate)append(dd,'time',date(value)).dateTime=new Date(value).toISOString()
+   else dd.textContent=value
+  }
+  field('Site',data.targets[0].name)
+  field('Panne détectée',start,true)
+  if(ok){
+   field('Rétablissement détecté',event.time,true)
+   const minutes=(event.time-start)/60000
+   field('Durée d’indisponibilité',[[Math.floor(minutes/1440),'j'],[Math.floor(minutes/60)%24,'h'],[minutes%60,'min']]
+    .filter(([n])=>n).map(pair=>pair.join(' ')).join(' '))
+  }
+  field('Résultat du contrôle',ok?'HTTP 200':'HTTP 503')
+  append(card,'small','Raptor Monitor · HTTP')
+ }
+}
+const rows=$('#rows')
+function renumber(){
+ Array.from(rows.children).forEach((row,i)=>{
+  row.querySelector('legend').textContent='Panne '+(i+1)
+  row.querySelector('button').disabled=rows.children.length===1
+ })
+}
+function addOutage(minutes,ago){
+ const row=append(rows,'fieldset')
+ append(row,'legend')
+ const line=append(row,'div','','line')
+ function quantity(label,value,min){
+  const group=append(line,'label',label)
+  const input=append(group,'input')
+  const unit=append(group,'select')
+  unit.setAttribute('aria-label','Unité · '+label)
+  for(const [factor,name] of [[1,'min'],[60,'h'],[1440,'jours']])append(unit,'option',name).value=factor
+  unit.value=value&&value%60===0?'60':'1'
+  input.type='number';input.required=true;input.min=min;input.value=value/Number(unit.value)
+  unit.onchange=()=>{input.max=Math.floor((43200-(min?0:1))/Number(unit.value))}
+  unit.onchange()
+  return ()=>Number(input.value)*Number(unit.value)
+ }
+ const duration=quantity('Durée',minutes,1)
+ const age=quantity('Fin il y a',ago||5,1)
+ const phase=append(line,'select')
+ phase.setAttribute('aria-label','État de la panne')
+ append(phase,'option','Rétablie').value='up'
+ append(phase,'option','En cours').value='down'
+ const ageGroup=phase.previousElementSibling
+ phase.onchange=()=>{
+  ageGroup.hidden=phase.value==='down'
+  for(const el of ageGroup.children)el.disabled=ageGroup.hidden
+ }
+ phase.value=ago?'up':'down';phase.onchange()
+ row.read=()=>({minutes:duration(),ago:ageGroup.hidden?0:age()})
+ append(line,'button','Retirer').type='button'
+ line.lastChild.onclick=()=>{row.remove();renumber();if($('#lab').checkValidity())runDemo()}
+ renumber()
+}
+function runDemo(){
+ const data=scenario(Array.from(rows.children,row=>row.read()),Date.now())
+ const m=data.targets[0].stats[2]
+ $('#result').textContent=m.outages.length+' incident(s) sur 30 jours · '+elapsed((m.total-m.good)*15000)+' hors ligne · '+(m.total-m.good).toLocaleString('fr-FR')+' contrôles en échec'
+ render(data)
+ previewAlerts(data)
+}
+function example(){
+ rows.replaceChildren()
+ addOutage(15,60);addOutage(45,480);addOutage(120,1080)
+ selected.set('demo',0)
+ runDemo()
+}
+$('#more').onclick=()=>{addOutage(30,Math.min(43199,rows.children.length*360));$('#lab').oninput()}
+$('#example').onclick=example
+$('#lab').onsubmit=e=>{e.preventDefault();runDemo()}
+$('#lab').oninput=()=>{$('#result').textContent='Clique sur Simuler pour actualiser les résultats.'}
+$('#mode').onclick=()=>{
+ simulating=!simulating
+ $('#mode').setAttribute('aria-pressed',String(simulating))
+ $('#mode').textContent=simulating?'Retour au direct':'Simulation'
+ $('#lab').hidden=!simulating
+ $('#preview').hidden=!simulating
+ for(const id of ['#refresh','#add','#discord','#error'])$(id).hidden=simulating
+ $('h1').textContent=simulating?'Simulation de panne':'Vue d’ensemble'
+ $('#events').previousElementSibling.textContent=simulating?'Journal simulé':'Journal des incidents'
+ if(!simulating)return liveView()
+ $('#live').textContent='● Simulation';$('#live').className='push'
+ if(!rows.children.length||!$('#lab').checkValidity())return example()
+ runDemo()
+}
+function render(d){
+ const list=d.targets
+ $('#total').textContent=list.length
+ $('#online').textContent=list.filter(t=>t.ok).length
+ $('#offline').textContent=list.filter(t=>t.ok===false).length
+ observer.disconnect()
+ const main=$('main');main.replaceChildren()
+ if(!list.length){
+ const box=append(main,'aside','Aucune cible surveillée')
+ append(box,'p','Ajoutez un site ou un port TCP pour lancer le premier contrôle.')
+ append(box,'button','Ajouter une cible','primary').onclick=$('#add').onclick
+ }
+ for(const t of list){
+ const row=append(main,'article'),info=append(row,'div',t.name)
+ append(info,'small',t.address)
+ const status=append(row,'div',!t.time?'En attente':t.ok?'● En ligne':'● En panne',!t.time?'':t.ok?'up':'down')
+ if(t.time)append(status,'small',t.detail+' · '+t.ms+' ms')
+ const graph=append(row,'div'),bars=append(graph,'div','','bars')
+ for(let j=t.history.length-60;j<t.history.length;j++)append(bars,'i','',j<0?'':t.history[j]?'up':'down')
+ if(t.time)append(graph,'small','Derniers contrôles · '+new Date(t.time).toLocaleTimeString())
+ if(!t.demo)append(row,'button','Retirer').onclick=()=>{if(confirm('Arrêter la surveillance de '+t.name+' ?'))post('remove',{id:t.id})}
+ if(t.stats)dashboard(row,t)
+ }
+ const log=$('#events');log.replaceChildren()
+ if(!d.events.length)append(log,'p','Aucun incident enregistré.')
+ for(const item of d.events){const line=append(log,'p');append(line,'time',new Date(item.time).toLocaleString());append(line,'span',item.message)}
+}
+</script></html>
