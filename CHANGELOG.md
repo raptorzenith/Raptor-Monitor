@@ -1,6 +1,6 @@
 # Raptor Monitor
 
-## v1.0.0 — 2026-12-27
+## v1.0.0 — 2026-12-28
 
 Première publication versionnée du service HTTP et TCP. Le tableau de bord suit la latence et la disponibilité sur 24 h, 7 jours et 30 jours. Il intègre les simulations de pannes multiples et les aperçus Discord.
 

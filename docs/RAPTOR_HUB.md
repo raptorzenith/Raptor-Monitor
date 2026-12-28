@@ -27,3 +27,9 @@ Le profil par défaut est %LOCALAPPDATA%\Raptor\raptor-monitor\data. Hors Window
 Depuis le dossier programme, node server.mjs accepte --help, --version (SemVer), --raptor-info (manifeste public), --check-health (fichiers, configuration et SQLite hors réseau) et --migrate-from DOSSIER. Code 0 en cas de succès, 1 en cas d’erreur. Le diagnostic local ne teste ni les cibles ni Discord. GET /version donne seulement id et version sur le serveur existant.
 
 La version de raptor.json est la référence. Mettre à jour version, channel, status et la première entrée de CHANGELOG.md. Lancer node release.mjs --sync pour dériver le tag et le nom du ZIP, puis node test.mjs et node test-simulation.mjs. node release.mjs valide, assemble et teste dans un répertoire temporaire avec tar.exe de Windows. Le tag vMAJEUR.MINEUR.CORRECTIF déclenche la publication du ZIP RaptorMonitor-Service-x64-vVERSION.zip, de raptor.json, de CHANGELOG.md et de SHA256SUMS.txt. Les suffixes -alpha.N, -beta.N et -nightly.N produisent des préversions. Ne jamais inclure les données locales.
+
+## Profil 1.0
+
+La [fiche versionnée](discovery-1.0.json) fixe les sept champs de présentation du profil provisoire 1.0. Les contrôles de release comparent la fiche et le manifeste. La commande de synchronisation les régénère ensemble. Le contrôle local de Raptor-Catalog (scripts/discovery.mjs, SHA-256 0898E696A5DCF55B94036BE2ABFD63A7A3C91935FE89556C8CAE5DD2B2BBCF33) sert de référence en attendant un schéma de service publié. Le catalogue des paquets portables reste distinct. La fiche ne donne aucune autorisation d’exécution. Le Hub doit vérifier la provenance et utiliser une commande locale approuvée, jamais exécuter une commande arbitraire issue de métadonnées.
+
+La capture 1920 × 1080 provient de la page autonome simulation.html avec ses données fictives.

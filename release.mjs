@@ -12,6 +12,8 @@ const m=JSON.parse(read('raptor.json'))
 const tag='v'+m.version
 const archive='RaptorMonitor-Service-x64-'+tag+'.zip'
 if(process.argv.includes('--sync')){
+ const {id,name,type,category,version,description:{fr,en}}=m
+ fs.writeFileSync('docs/discovery-1.0.json',JSON.stringify({id,name,type,category,fr,en,version},null,2)+'\n')
  m.distribution.releaseTag=tag
  m.distribution.packages[0].filename=archive
  fs.writeFileSync('raptor.json',JSON.stringify(m,null,2)+'\n')
@@ -38,11 +40,18 @@ for(const [k,w,h] of [['icon',512,512],['banner',1920,600],['cover',600,800]]){
  assert.equal(b.readUInt32BE(16),w)
  assert.equal(b.readUInt32BE(20),h)
 }
-const files=['server.mjs','runtime.mjs','metrics.mjs','Demarrer.cmd','index.html','simulation.html','raptor.json','README.md','README.en.md','CHANGELOG.md','LICENSE','docs/RAPTOR_HUB.md','RAPTOR_HUB_STATUS.md','assets/raptor/icon.svg',m.assets.icon,m.assets.banner,m.assets.cover,...m.assets.screenshots]
+assert.deepEqual(m.assets.screenshots,['assets/raptor/screenshots/simulation.png'])
+const screenshot=fs.readFileSync(m.assets.screenshots[0])
+assert.equal(screenshot.readUInt32BE(16),1920)
+assert.equal(screenshot.readUInt32BE(20),1080)
+assert.deepEqual(JSON.parse(read('docs/discovery-1.0.json')),{
+ id:m.id,name:m.name,type:m.type,category:m.category,fr:m.description.fr,en:m.description.en,version:m.version
+})
+const files=['server.mjs','runtime.mjs','metrics.mjs','Demarrer.cmd','index.html','simulation.html','raptor.json','README.md','README.en.md','CHANGELOG.md','LICENSE','docs/RAPTOR_HUB.md','docs/discovery-1.0.json','RAPTOR_HUB_STATUS.md','assets/raptor/icon.svg',m.assets.icon,m.assets.banner,m.assets.cover,...m.assets.screenshots]
 for(const f of files){
  assert.match(f,/^[\w.\/-]+$/)
  assert.ok(!f.includes('..')&&!f.startsWith('/'))
- assert.ok(fs.statSync(f).isFile())
+ assert.ok(fs.lstatSync(f).isFile()&&fs.statSync(f).size>0&&fs.statSync(f).size<10_000_000)
  if(!f.endsWith('.png'))assert.doesNotMatch(read(f),/discord\.com\/api\/webhooks\/\d+\/|gh[pousr]_[A-Za-z0-9]{30,}|BEGIN .*PRIVATE KEY/)
 }
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'monitor-verify-'))
@@ -51,6 +60,7 @@ fs.mkdirSync(app);fs.mkdirSync(old)
 fs.mkdirSync('dist',{recursive:true})
 const zip=path.resolve('dist',archive)
 execFileSync('tar',['-a','-cf',zip,...files])
+assert.ok(fs.statSync(zip).size>0&&fs.statSync(zip).size<50_000_000)
 const list=execFileSync('tar',['-tf',zip],{encoding:'utf8'}).trim().split(/\r?\n/)
 assert.deepEqual(list.sort(),files.sort())
 execFileSync('tar',['-xf',zip,'-C',app])
@@ -101,6 +111,14 @@ try{
  if(child.exitCode===null){const exited=once(child,'exit');child.kill();await exited}
 }
 assert.ok(JSON.parse(cli(['--check-health'])).ok)
+const backup=path.join(temp,'backup')
+fs.cpSync(data,backup,{recursive:true})
+fs.writeFileSync(path.join(data,'data.json'),'{')
+cli(['--check-health'],1)
+fs.renameSync(data,path.join(temp,'rejected'))
+fs.cpSync(backup,data,{recursive:true})
+assert.ok(JSON.parse(cli(['--check-health'])).ok)
+assert.equal(hash(path.join(data,'metrics.sqlite')),hash(path.join(backup,'metrics.sqlite')))
 fs.rmSync(app,{recursive:true})
 assert.equal(read(path.join(data,'data.json')),cfg)
 const kept=new DatabaseSync(path.join(data,'metrics.sqlite'),{readOnly:true})

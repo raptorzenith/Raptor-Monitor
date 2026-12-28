@@ -1,0 +1,9 @@
+{
+  "id": "raptor-monitor",
+  "name": "Raptor Monitor",
+  "type": "service",
+  "category": "network",
+  "fr": "Service local de surveillance HTTP et TCP avec tableau de bord, simulations et alertes Discord.",
+  "en": "Local HTTP and TCP monitoring service with a dashboard, outage simulations and Discord alerts.",
+  "version": "1.0.0"
+}

@@ -26,7 +26,9 @@
     "icon": "assets/raptor/icon.png",
     "banner": "assets/raptor/banner.png",
     "cover": "assets/raptor/cover.png",
-    "screenshots": []
+    "screenshots": [
+      "assets/raptor/screenshots/simulation.png"
+    ]
   },
   "distribution": {
     "provider": "github-releases",
